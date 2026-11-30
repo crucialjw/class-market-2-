@@ -2813,15 +2813,21 @@ button:disabled,[aria-disabled="true"]{cursor:not-allowed}
   }
 
   /* ---------- 토스트 ---------- */
-  function showToast(msg, type) {
+  function showToast(msg, type, action) {
     var box = $('app-toast');
     if (!box) { box = document.createElement('div'); box.id = 'app-toast'; box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite'); box.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:10000;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;max-width:92vw'; document.body.appendChild(box); }
     var t = document.createElement('div');
     t.style.cssText = 'pointer-events:auto;padding:12px 18px;border-radius:9999px;font:600 14px/1.4 "Noto Sans KR",system-ui,sans-serif;box-shadow:0 10px 24px -10px rgba(60,50,30,.35);display:flex;align-items:center;gap:8px;transition:opacity .25s,transform .25s;opacity:0;transform:translateY(8px);' + (type === 'error' ? 'background:#B3261E;color:#fff' : 'background:#2B2A22;color:#F4F0E6');
     t.innerHTML = '<span class="material-symbols-outlined" style="font-size:18px;color:' + (type === 'error' ? '#fff' : '#E3A21A') + '">' + (type === 'error' ? 'error' : 'check_circle') + '</span><span>' + esc(msg) + '</span>';
+    if (action) {
+      var ab = document.createElement('button'); ab.type = 'button'; ab.textContent = action.label;
+      ab.style.cssText = 'margin-left:4px;padding:8px 14px;min-height:36px;border-radius:9999px;border:0;background:#F4F0E6;color:#2B2A22;font:700 14px/1 "Noto Sans KR",system-ui,sans-serif;cursor:pointer;touch-action:manipulation';
+      ab.addEventListener('click', function () { ab.disabled = true; t.style.opacity = '0'; setTimeout(function () { t.remove(); }, 200); action.fn(); });
+      t.appendChild(ab);
+    }
     box.appendChild(t);
     requestAnimationFrame(function () { t.style.opacity = '1'; t.style.transform = 'none'; });
-    setTimeout(function () { t.style.opacity = '0'; setTimeout(function () { t.remove(); }, 260); }, 2800);
+    setTimeout(function () { t.style.opacity = '0'; setTimeout(function () { t.remove(); }, 260); }, action ? 7000 : 2800);
   }
 
   /* ================= 학생 매점 ================= */
@@ -3072,7 +3078,7 @@ button:disabled,[aria-disabled="true"]{cursor:not-allowed}
     return '<div class="student-card group cursor-pointer relative rounded-lg p-space-sm ' + (sel ? 'bg-surface-container-lowest ring-4 ring-primary-container shadow-md' : 'bg-surface-container-low') + ' transition-all duration-200 hover:shadow-md hover:-translate-y-0.5" data-bundan="' + s.group + '" data-id="' + s.id + '" role="button" tabindex="0" aria-pressed="' + sel + '" onclick="toggleStudent(' + s.id + ')" onkeydown="if(event.target===this&amp;&amp;(event.key===\'Enter\'||event.key===\' \')){event.preventDefault();toggleStudent(' + s.id + ')}">' +
       '<div class="flex items-start justify-between"><div class="flex items-center gap-2"><span class="w-7 h-7 rounded-full bg-surface-card flex items-center justify-center font-label-sm text-label-sm text-on-surface-variant font-bold">' + s.no + '</span><span class="font-title-md text-title-md text-on-surface font-bold">' + esc(s.name) + '</span></div><span class="check-icon ' + (sel ? '' : 'opacity-0 ') + 'transition-opacity w-5 h-5 rounded-full bg-primary-container text-on-primary flex items-center justify-center"><span class="material-symbols-outlined text-[14px]">check</span></span></div>' +
       '<div class="flex items-center justify-between mt-3"><span class="px-2 py-0.5 rounded-full bg-amber-soft text-secondary font-label-sm text-label-sm font-bold flex items-center gap-1"><span class="material-symbols-outlined text-[14px] text-point-gold">paid</span><span class="pts-val">' + fmt(s.pts) + '</span>P</span><span class="px-2 py-0.5 rounded-full bg-mint-soft text-primary font-label-sm text-label-sm font-semibold">' + esc(s.badge) + '</span></div>' +
-      '<div class="flex items-center gap-1 mt-2 pt-2 border-t-0"><button class="flex-1 py-1 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm font-bold hover:opacity-90 active:scale-95 transition-all" aria-label="' + esc(s.name) + ' 1포인트 지급" onclick="quickStudentPoint(event, ' + s.id + ', 1)" type="button">+1</button><button class="flex-1 py-1 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm font-bold hover:opacity-90 active:scale-95 transition-all" aria-label="' + esc(s.name) + ' 10포인트 지급" onclick="quickStudentPoint(event, ' + s.id + ', 10)" type="button">+10</button><button class="flex-1 py-1 rounded-full bg-surface-container-highest text-on-surface-variant font-label-sm text-label-sm font-bold hover:bg-error-container hover:text-on-error-container active:scale-95 transition-all" aria-label="' + esc(s.name) + ' 1포인트 차감" onclick="quickStudentPoint(event, ' + s.id + ', -1)" type="button">-1</button><button class="flex-1 py-1 rounded-full bg-surface-container-highest text-on-surface-variant font-label-sm text-label-sm font-bold hover:bg-error-container hover:text-on-error-container active:scale-95 transition-all" aria-label="' + esc(s.name) + ' 10포인트 차감" onclick="quickStudentPoint(event, ' + s.id + ', -10)" type="button">-10</button></div></div>';
+      '<div class="flex items-center gap-3 mt-2 pt-2 border-t-0"><button class="flex-1 min-h-[44px] rounded-full bg-primary-container text-on-primary font-label-md text-label-md font-bold hover:opacity-90 active:scale-95 transition-all" style="touch-action:manipulation" aria-label="' + esc(s.name) + ' 1포인트 지급" onclick="quickStudentPoint(event, ' + s.id + ', 1)" type="button">+1</button><button class="w-16 min-h-[44px] rounded-full bg-surface-container-highest text-on-surface-variant font-label-md text-label-md font-bold hover:bg-error-container hover:text-on-error-container active:scale-95 transition-all" style="touch-action:manipulation" aria-label="' + esc(s.name) + ' 1포인트 차감" onclick="quickStudentPoint(event, ' + s.id + ', -1)" type="button">-1</button></div></div>';
   }
   function requestCard(o) {
     var s = S(o.sid), f = o.items[0], p = P(f.pid), cat = CAT[f.cat] || CAT.coupon;
@@ -3133,19 +3139,37 @@ button:disabled,[aria-disabled="true"]{cursor:not-allowed}
     renderTeacher(); showToast(selected.size + '명의 학생이 선택되었습니다.');
   }
   function clearSelection(notify) { selected.clear(); renderTeacher(); if (notify !== false) showToast('학생 선택이 초기화되었습니다.'); }
+  var quickLast = {};
+  function grant(ids, delta, cat, title, sub, icon) {
+    var recs = [];
+    ids.forEach(function (id) { var d = award(id, delta, cat, title, sub, icon); if (d !== 0) recs.push({ sid: id, d: d }); });
+    return recs;
+  }
+  function undoGrant(recs) {
+    var n = 0;
+    recs.forEach(function (r) {
+      var d = r.d > 0 ? award(r.sid, -r.d, '', '지급 취소 (실수로 눌렀어요)', '선생님이 방금 지급을 취소했어요', 'undo') : award(r.sid, -r.d, '포인트 복구', '차감 취소 (실수로 눌렀어요)', '선생님이 방금 차감을 취소했어요', 'undo');
+      if (d !== 0) n++;
+    });
+    commit(); showToast(recs.length + '명의 방금 처리를 되돌렸어요.');
+  }
+  function undoAction(recs) { return recs.length ? { label: '되돌리기', fn: function () { undoGrant(recs); } } : null; }
   function quickStudentPoint(ev, id, delta) {
     if (ev) ev.stopPropagation();
     var s = S(id); if (!s) return;
-    var d = award(id, delta, '칭찬 포인트', delta > 0 ? '빠른 칭찬' : '선생님 차감', '선생님 지급', 'stars');
+    var now = Date.now(), qk = id + ':' + delta;
+    if (quickLast[qk] && now - quickLast[qk] < 250) return;   // 한 번 눌렀는데 두 번 들어가는 것 방지
+    quickLast[qk] = now;
+    var recs = grant([id], delta, '칭찬 포인트', delta > 0 ? '빠른 칭찬' : '선생님 차감', '선생님 지급', 'stars'), d = recs.length ? recs[0].d : 0;
     commit();
-    showToast(d === 0 ? s.name + ' 학생의 포인트가 이미 0P예요.' : s.name + ' 학생에게 ' + (d > 0 ? '+' + d : d) + 'P 처리되었습니다.', d === 0 ? 'error' : undefined);
+    showToast(d === 0 ? s.name + ' 학생의 포인트가 이미 0P예요.' : s.name + ' 학생에게 ' + (d > 0 ? '+' + d : d) + 'P 처리되었습니다.', d === 0 ? 'error' : undefined, undoAction(recs));
   }
   function applyPreset(reason, pts) {
     if (!selected.size) { showToast('포인트를 지급할 학생을 먼저 선택해주세요!', 'error'); return; }
     var n = selected.size;
-    selected.forEach(function (id) { award(id, pts, '칭찬 포인트', reason, '선생님 지급', PRESET_ICON[reason] || 'stars'); });
+    var recs = grant(Array.from(selected), pts, '칭찬 포인트', reason, '선생님 지급', PRESET_ICON[reason] || 'stars');
     selected.clear(); commit();
-    showToast('[' + reason + '] ' + n + '명에게 각각 +' + pts + 'P 지급 완료!');
+    showToast('[' + reason + '] ' + n + '명에게 각각 +' + pts + 'P 지급 완료!', undefined, undoAction(recs));
   }
   function applyCustomPoints(isAdd) {
     if (!selected.size) { showToast('학생을 먼저 선택해주세요!', 'error'); return; }
@@ -3154,9 +3178,9 @@ button:disabled,[aria-disabled="true"]{cursor:not-allowed}
     if (!pts) { showToast('1점 이상의 포인트를 입력해주세요.', 'error'); pIn.focus(); return; }
     if (!isAdd) pts = -pts;
     var n = selected.size;
-    selected.forEach(function (id) { award(id, pts, '특별 보상', reason, '선생님 지급', 'stars'); });
+    var recs = grant(Array.from(selected), pts, '특별 보상', reason, '선생님 지급', 'stars');
     rIn.value = ''; selected.clear(); commit();
-    showToast(n + '명에게 ' + (pts > 0 ? '+' + pts : pts) + 'P (' + reason + ') 처리되었습니다.');
+    showToast(n + '명에게 ' + (pts > 0 ? '+' + pts : pts) + 'P (' + reason + ') 처리되었습니다.', undefined, undoAction(recs));
   }
   function approveRequest(id) {
     var o = O(id); if (!o || o.status !== 'pending') return;
@@ -3523,10 +3547,10 @@ button:disabled,[aria-disabled="true"]{cursor:not-allowed}
   }
   function batchPoint(delta) {
     if (!selected.size) { showToast('포인트를 줄 학생을 먼저 선택해주세요!', 'error'); return; }
-    var rIn = $('custom-reason'), reason = (rIn && rIn.value.trim()) || '특별 보상', n = selected.size, moved = 0;
-    selected.forEach(function (id) { if (award(id, delta, '특별 보상', reason, '선생님 지급', 'stars') !== 0) moved++; });
+    var rIn = $('custom-reason'), reason = (rIn && rIn.value.trim()) || '특별 보상', n = selected.size;
+    var recs = grant(Array.from(selected), delta, '특별 보상', reason, '선생님 지급', 'stars'), moved = recs.length;
     commit();
-    showToast(n + '명에게 ' + (delta > 0 ? '+' + delta : delta) + 'P 처리되었습니다.' + (moved < n ? ' (' + (n - moved) + '명은 0P라 차감되지 않았어요)' : ''), moved ? undefined : 'error');
+    showToast(n + '명에게 ' + (delta > 0 ? '+' + delta : delta) + 'P 처리되었습니다.' + (moved < n ? ' (' + (n - moved) + '명은 0P라 차감되지 않았어요)' : ''), moved ? undefined : 'error', undoAction(recs));
   }
   function ensureBatchChips() {
     var title = $('custom-title'); if (!title) return;
