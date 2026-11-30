@@ -3568,6 +3568,73 @@ button:disabled,[aria-disabled="true"]{cursor:not-allowed}
     }
     title.textContent = selected.size ? '선택한 ' + selected.size + '명에게 한꺼번에 지급 / 차감' : '여러 명 선택 후 한꺼번에 지급 / 차감';
   }
+  /* ---------- 포인트 지급 기록 (누가·몇 점·언제, 일괄 정정) ---------- */
+  var LG = { date: '', groups: [] };
+  function logGroups() {
+    var map = {}, list = [];
+    DB.tx.forEach(function (t) {
+      if (t.oid || !t.sid || t.cat === '스탬프 보너스' || t.cat === '환불' || t.cat === '포인트 초기화') return;
+      var key = Math.floor(t.at / MIN) + '|' + t.title + '|' + t.delta;
+      if (!map[key]) { map[key] = { at: t.at, title: t.title, delta: t.delta, recs: [] }; list.push(map[key]); }
+      map[key].recs.push({ sid: t.sid, d: t.delta });
+    });
+    list.sort(function (a, b) { return b.at - a.at; });
+    return list;
+  }
+  function dateKey(ts) { var d = new Date(ts); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function logRender() {
+    var m = $('log-modal'); if (!m) return;
+    var all = logGroups(), g = all.filter(function (x) { return !LG.date || dateKey(x.at) === LG.date; }).slice(0, 80);
+    LG.groups = g;
+    var html = g.length ? g.map(function (x, i) {
+      var names = x.recs.map(function (r) { var s = S(r.sid); return s ? s.name : '(삭제된 학생)'; });
+      var tot = x.recs.reduce(function (a, r) { return a + r.d; }, 0), plus = x.delta > 0;
+      return '<div class="rounded-DEFAULT bg-surface-container-low p-space-sm flex flex-col gap-2">' +
+        '<div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="font-label-md text-label-md font-bold text-on-surface">' + esc(stamp(x.at)) + ' · ' + esc(x.title) + '</div>' +
+        '<div class="font-body-sm text-body-sm text-on-surface-variant">학생 ' + x.recs.length + '명 · 각각 <b>' + (plus ? '+' : '') + x.delta + 'P</b> · 합계 ' + (tot > 0 ? '+' : '') + tot + 'P</div></div></div>' +
+        '<div class="font-body-sm text-body-sm text-on-surface break-words">' + names.map(esc).join(', ') + '</div>' +
+        '<div class="flex flex-wrap items-center gap-2"><button type="button" data-l="undo" data-g="' + i + '" class="px-3 py-1.5 rounded-full bg-surface-container text-error font-label-sm text-label-sm font-bold">전체 되돌리기</button>' +
+        '<span class="font-label-sm text-label-sm text-on-surface-variant">또는 각각</span><input type="number" min="1" step="1" inputmode="numeric" data-l="amt" data-g="' + i + '" value="' + Math.max(1, Math.abs(x.delta) - 1) + '" class="w-16 rounded-DEFAULT bg-surface-container-lowest border border-outline-variant px-2 py-1 font-body-sm text-body-sm text-on-surface" aria-label="정정할 점수"/>' +
+        '<button type="button" data-l="adj" data-g="' + i + '" class="px-3 py-1.5 rounded-full bg-primary-container text-on-primary font-label-sm text-label-sm font-bold">P ' + (plus ? '빼기' : '더하기') + '</button></div></div>';
+    }).join('') : '<p class="font-body-sm text-body-sm text-on-surface-variant py-3">해당 날짜에 지급·차감 기록이 없어요.</p>';
+    setHTML('log-list', html);
+  }
+  function logOpen() {
+    var m = $('log-modal');
+    if (!m) {
+      m = document.createElement('div'); m.id = 'log-modal';
+      m.className = 'fixed inset-0 z-50 bg-inverse-surface/60 flex items-center justify-center p-3';
+      m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-labelledby', 'log-title');
+      m.innerHTML = '<div class="bg-surface-container-lowest rounded-lg shadow-xl w-full max-w-2xl flex flex-col" style="max-height:92vh">' +
+        '<div class="flex items-center justify-between gap-3 p-space-sm border-b border-outline-variant"><div><h3 id="log-title" class="font-headline-sm text-headline-sm font-extrabold text-on-surface">포인트 지급 기록</h3><p class="font-body-sm text-body-sm text-on-surface-variant">같은 시각·같은 사유로 한꺼번에 준 것끼리 묶어 보여줘요. 잘못 준 것은 바로 정정할 수 있어요.</p></div>' +
+        '<button type="button" data-l="close" class="w-9 h-9 rounded-full hover:bg-surface-container flex items-center justify-center shrink-0" aria-label="닫기"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>' +
+        '<div class="p-space-sm border-b border-outline-variant flex items-center gap-2"><label for="log-date" class="font-label-md text-label-md font-bold text-on-surface">날짜</label><input type="date" id="log-date" class="rounded-DEFAULT bg-surface-container-low border border-outline-variant px-2 py-1 font-body-sm text-body-sm text-on-surface"/><button type="button" data-l="all" class="px-3 py-1.5 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm font-bold">전체 보기</button></div>' +
+        '<div id="log-list" class="overflow-y-auto p-space-sm flex flex-col gap-2" style="min-height:0"></div></div>';
+      document.body.appendChild(m);
+      m.addEventListener('keydown', function (e) { if (e.key === 'Escape') m.style.display = 'none'; });
+      m.addEventListener('change', function (e) { if (e.target.id === 'log-date') { LG.date = e.target.value; logRender(); } });
+      m.addEventListener('click', function (e) {
+        if (e.target === m) { m.style.display = 'none'; return; }
+        var b = e.target.closest && e.target.closest('[data-l]'); if (!b) return;
+        var a = b.getAttribute('data-l'), x = LG.groups[Number(b.getAttribute('data-g'))];
+        if (a === 'close') m.style.display = 'none';
+        else if (a === 'all') { LG.date = ''; $('log-date').value = ''; logRender(); }
+        else if (a === 'undo' && x) { undoGrant(x.recs); logRender(); }
+        else if (a === 'adj' && x) {
+          var inp = m.querySelector('input[data-l="amt"][data-g="' + b.getAttribute('data-g') + '"]'), n = Math.abs(Math.round(Number(inp && inp.value)));
+          if (!n) { showToast('1 이상의 점수를 입력해 주세요.', 'error'); return; }
+          var ids = x.recs.map(function (r) { return r.sid; }), up = x.delta > 0;
+          var recs = grant(ids, up ? -n : n, '포인트 정정', '지급 점수 정정 (' + stamp(x.at) + ' 기록)', '선생님이 정정했어요', 'edit');
+          commit(); logRender();
+          showToast(recs.length + '명에게 각각 ' + (up ? '-' : '+') + n + 'P 정정했어요.', undefined, undoAction(recs));
+        }
+      });
+    }
+    m.style.display = 'flex'; LG.date = ''; var di = $('log-date'); if (di) di.value = '';
+    logRender();
+    var f = m.querySelector('button'); if (f) f.focus();
+  }
+
   function ensureRosterButton() {
     if ($('btn-roster')) return;
     var c = $('selected-counter'); if (!c) return;
@@ -3583,6 +3650,12 @@ button:disabled,[aria-disabled="true"]{cursor:not-allowed}
     z.innerHTML = '<span class="material-symbols-outlined text-[16px]" aria-hidden="true">restart_alt</span><span>전체 0점 초기화</span>';
     z.addEventListener('click', function () { zeroAll(z); });
     b.after(z);
+    var lg = document.createElement('button');
+    lg.id = 'btn-log'; lg.type = 'button';
+    lg.className = 'px-3 py-1 rounded-full bg-amber-soft text-secondary font-label-sm text-label-sm font-bold flex items-center gap-1';
+    lg.innerHTML = '<span class="material-symbols-outlined text-[16px]" aria-hidden="true">history</span><span>지급 기록</span>';
+    lg.addEventListener('click', logOpen);
+    z.after(lg);
   }
 
   /* ---------- 클라우드 연동 (Firebase Firestore, 선택 사항) ---------- */
