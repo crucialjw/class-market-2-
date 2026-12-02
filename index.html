@@ -644,28 +644,7 @@ button:disabled,[aria-disabled="true"]{cursor:not-allowed}
 </div>
 </div>
 </div>
-<!-- Monthly Stamp Gauge Card -->
-<div class="bg-surface-card/80 backdrop-blur-sm rounded-DEFAULT p-space-sm flex flex-col md:flex-row items-center justify-between gap-space-sm shadow-sm">
-<div class="flex items-center gap-space-xs w-full md:w-auto">
-<div class="w-10 h-10 rounded-full bg-amber-soft text-point-gold flex items-center justify-center shrink-0">
-<span class="material-symbols-outlined text-[24px]" style="font-variation-settings: 'FILL' 1;">verified</span>
-</div>
-<div class="flex flex-col">
-<span class="font-label-md text-label-md text-on-surface font-bold" id="bk-stamp-title">10월 칭찬 스탬프 미션 (18/20 달성)</span>
-<span class="font-label-sm text-label-sm text-secondary font-semibold" id="bk-stamp-sub">스탬프 2개 더 모으면 보너스 50P 즉시 지급!</span>
-</div>
-</div>
-<!-- Progress Bar & Stamp Bubbles -->
-<div class="w-full md:w-56 flex flex-col gap-1.5">
-<div class="h-3.5 w-full bg-surface-container rounded-full overflow-hidden p-0.5">
-<div class="h-full bg-point-gold rounded-full transition-all duration-500" id="bk-stamp-bar" style="width:90%"></div>
-</div>
-<div class="flex justify-between items-center px-1 font-label-sm text-label-sm text-on-surface-variant">
-<span id="bk-stamp-pct">90% 완성</span>
-<span class="font-bold text-secondary" id="bk-stamp-left">2개 남음!</span>
-</div>
-</div>
-</div>
+
 </div>
 <!-- Right Column: Student Character & Quick Achievement Badge Widget -->
 <div class="lg:col-span-4 bg-surface-card rounded-lg p-space-md shadow-sm flex flex-col justify-between">
@@ -2779,16 +2758,6 @@ button:disabled,[aria-disabled="true"]{cursor:not-allowed}
 
   /* ---------- 거래 기록 ---------- */
   function monthStart() { var m = new Date(); return new Date(m.getFullYear(), m.getMonth(), 1).getTime(); }
-  function stamps(sid) {
-    var from = monthStart(), n = 0;
-    DB.tx.forEach(function (t) { if (t.sid === sid && t.delta > 0 && t.at >= from && t.cat !== '환불' && t.cat !== '스탬프 보너스') n++; });
-    return n;
-  }
-  function checkStamp(sid) {
-    DB.bonus = DB.bonus || {};
-    var key = sid + ':' + new Date().getFullYear() + '-' + (new Date().getMonth() + 1);
-    if (stamps(sid) >= 20 && !DB.bonus[key]) { DB.bonus[key] = 1; award(sid, 50, '스탬프 보너스', (new Date().getMonth() + 1) + '월 칭찬 스탬프 미션 완성', '보너스 50P', 'verified'); }
-  }
   function addTx(sid, type, cat, title, sub, delta, icon, oid) {
     var s = S(sid);
     var t = { id: 't' + uid(), sid: sid, type: type, cat: cat, title: title, sub: sub || '', delta: delta, bal: s.pts, at: Date.now(), icon: icon || '', oid: oid || null };
@@ -2801,7 +2770,6 @@ button:disabled,[aria-disabled="true"]{cursor:not-allowed}
     s.pts += d;
     if (d > 0) s.earned += d; else s.spent += -d;
     addTx(sid, d > 0 ? 'earn' : 'spend', d > 0 ? cat : '포인트 차감', title, sub, d, d > 0 ? icon : 'remove_circle');
-    if (d > 0) checkStamp(sid);
     return d;
   }
   function refund(o, status) {
@@ -3036,11 +3004,6 @@ button:disabled,[aria-disabled="true"]{cursor:not-allowed}
     var last = DB.tx.filter(function (t) { return t.sid === s.id && t.delta > 0 && t.cat !== '환불'; }).sort(function (a, b) { return b.at - a.at; })[0];
     setText('bk-praise', last ? '“' + s.name + ' 학생이 ‘' + last.title + '’(으)로 +' + last.delta + 'P를 받았어요. 앞으로도 힘내요!”' : '“오늘도 함께해서 즐거워요. 멋진 하루 보내요!”');
     setText('bk-praise-at', last ? stamp(last.at) + ' · 담임선생님' : '아직 없어요');
-    var sn = Math.min(20, stamps(s.id)), mon = new Date().getMonth() + 1;
-    setText('bk-stamp-title', mon + '월 칭찬 스탬프 미션 (' + sn + '/20 달성)');
-    setText('bk-stamp-sub', sn >= 20 ? '미션 완성! 보너스 50P를 받았어요' : '스탬프 ' + (20 - sn) + '개 더 모으면 보너스 50P 즉시 지급!');
-    setText('bk-stamp-pct', sn * 5 + '% 완성'); setText('bk-stamp-left', sn >= 20 ? '완성!' : (20 - sn) + '개 남음!');
-    var bar = $('bk-stamp-bar'); if (bar) bar.style.width = sn * 5 + '%';
     // 요청 현황
     var open = DB.orders.filter(function (o) { return o.sid === s.id && (o.status === 'pending' || (o.status === 'approved' && (o.decidedAt || o.at) > Date.now() - 2 * DAY)); })
       .sort(function (a, b) { return (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || (b.decidedAt || b.at) - (a.decidedAt || a.at); });
@@ -3573,7 +3536,7 @@ button:disabled,[aria-disabled="true"]{cursor:not-allowed}
   function logGroups() {
     var map = {}, list = [];
     DB.tx.forEach(function (t) {
-      if (t.oid || !t.sid || t.cat === '스탬프 보너스' || t.cat === '환불' || t.cat === '포인트 초기화') return;
+      if (t.oid || !t.sid || t.cat === '환불' || t.cat === '포인트 초기화') return;
       var key = Math.floor(t.at / MIN) + '|' + t.title + '|' + t.delta;
       if (!map[key]) { map[key] = { at: t.at, title: t.title, delta: t.delta, recs: [] }; list.push(map[key]); }
       map[key].recs.push({ sid: t.sid, d: t.delta });
